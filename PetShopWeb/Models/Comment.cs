@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace PetShopWeb.Models
 {
@@ -9,7 +9,7 @@ namespace PetShopWeb.Models
 
         [DataType(DataType.MultilineText), MaxLength(300)]
         [Required(ErrorMessage = "Please specify a comment")]
-        public string? CommentText { get; set; }
+        public string CommentText { get; set; } = string.Empty;
 
         public int AnimalId { get; set; }
         public virtual Animal? Animal { get; set; }

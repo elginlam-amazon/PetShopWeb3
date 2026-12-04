@@ -1,4 +1,4 @@
-﻿using PetShopWeb.Attributes;
+using PetShopWeb.Attributes;
 using System.ComponentModel.DataAnnotations;
 
 namespace PetShopWeb.Models
@@ -11,7 +11,7 @@ namespace PetShopWeb.Models
         [Required(ErrorMessage = "Please specify a name")]
         [MaxLength(20)]
         [RegularExpression(@"^[a-zA-Z]+$", ErrorMessage = "Only letters allowed")]
-        public string? Name { get; set; }
+        public string Name { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Please specify an age")]
         [Range(1, 200, ErrorMessage = "The age must be between 1-200")]
@@ -19,12 +19,12 @@ namespace PetShopWeb.Models
 
         [ImageExtension(new string[] { "png", "jpg", "jpeg", "webp", "raw", "svg" }, ErrorMessage = "This file extension is not allowed")]
         [Required(ErrorMessage = "Please specify a photo")]
-        public string? ImagePath { get; set; }
+        public string ImagePath { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Please specify a description")]
         [DataType(DataType.MultilineText)]
         [StringLength(5000, ErrorMessage = "Description can be up to 5000 characters")]
-        public string? Description { get; set; }
+        public string Description { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Must choose a category")]
         [Display(Name = "Category")]
