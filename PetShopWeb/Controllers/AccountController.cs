@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using PetShopWeb.Repositories.AccountRepository;
@@ -13,7 +13,6 @@ namespace PetShopWeb.Controllers
         readonly UserManager<IdentityUser> _userManager;
         readonly SignInManager<IdentityUser> _signInManager;
         readonly RoleManager<IdentityRole> _roleManager;
-
         readonly IAccountRepository _accountRepository;
 
         public AccountController(UserManager<IdentityUser> userManager, SignInManager<IdentityUser> signInManager, RoleManager<IdentityRole> roleManager, IAccountRepository accountRepository)
@@ -126,8 +125,8 @@ namespace PetShopWeb.Controllers
             var model = new EditUserViewModel
             {
                 Id = id,
-                Email = user.Email,
-                UserName = user.UserName,
+                Email = user.Email ?? string.Empty,
+                UserName = user.UserName ?? string.Empty,
                 Claims = userClaims.Select(c => c.Value).ToList(),
                 Roles = userRoles.ToList()
             };
@@ -138,6 +137,9 @@ namespace PetShopWeb.Controllers
         [HttpPost]
         public async Task<IActionResult> EditUser(EditUserViewModel model)
         {
+            if (model.Id is null)
+                return NotFound();
+
             var user = await _userManager.FindByIdAsync(model.Id);
             if (user is null)
             {
@@ -220,11 +222,11 @@ namespace PetShopWeb.Controllers
             var editModel = new EditRoleViewModel
             {
                 Id = id,
-                RoleName = role.Name
+                RoleName = role.Name ?? string.Empty
             };
             foreach (var user in _userManager.Users.ToList())
-                if (await _userManager.IsInRoleAsync(user, role.Name))
-                    editModel.Users!.Add(user.UserName);
+                if (await _userManager.IsInRoleAsync(user, role.Name ?? string.Empty))
+                    editModel.Users!.Add(user.UserName ?? string.Empty);
 
             return View(editModel);
         }
@@ -232,6 +234,9 @@ namespace PetShopWeb.Controllers
         [HttpPost]
         public async Task<IActionResult> EditRole(EditRoleViewModel editModel)
         {
+            if (editModel.Id is null)
+                return View(nameof(RolesManager));
+
             var role = await _roleManager.FindByIdAsync(editModel.Id);
             if (role is null)
                 return View(nameof(RolesManager));
@@ -282,6 +287,7 @@ namespace PetShopWeb.Controllers
                 return NotFound();
             }
 
+            var roleName = role.Name ?? string.Empty;
             var model = new List<UserRoleViewModel>();
             foreach (var user in _userManager.Users.ToList())
             {
@@ -290,7 +296,7 @@ namespace PetShopWeb.Controllers
                     UserId = user.Id,
                     UserName = user.UserName
                 };
-                userRoleViewModel.IsSelected = await _userManager.IsInRoleAsync(user, role.Name);
+                userRoleViewModel.IsSelected = await _userManager.IsInRoleAsync(user, roleName);
                 model.Add(userRoleViewModel);
             }
             return View(model);
@@ -307,15 +313,17 @@ namespace PetShopWeb.Controllers
                 return NotFound();
             }
 
+            var roleName = role.Name ?? string.Empty;
             for (int i = 0; i < model.Count; i++)
             {
-                var user = await _userManager.FindByIdAsync(model[i].UserId);
-                IdentityResult? result;
-                if (model[i].IsSelected && !await _userManager.IsInRoleAsync(user, role.Name))
+                var user = await _userManager.FindByIdAsync(model[i].UserId ?? string.Empty);
+                if (user is null) continue;
 
-                    result = await _userManager.AddToRoleAsync(user, role.Name);
-                else if (!model[i].IsSelected && await _userManager.IsInRoleAsync(user, role.Name))
-                    result = await _userManager.RemoveFromRoleAsync(user, role.Name);
+                IdentityResult? result;
+                if (model[i].IsSelected && !await _userManager.IsInRoleAsync(user, roleName))
+                    result = await _userManager.AddToRoleAsync(user, roleName);
+                else if (!model[i].IsSelected && await _userManager.IsInRoleAsync(user, roleName))
+                    result = await _userManager.RemoveFromRoleAsync(user, roleName);
                 else
                     continue;
 
@@ -349,7 +357,7 @@ namespace PetShopWeb.Controllers
                     RoleId = role.Id,
                     RoleName = role.Name
                 };
-                userRolesModel.IsSelected = await _userManager.IsInRoleAsync(user, role.Name);
+                userRolesModel.IsSelected = await _userManager.IsInRoleAsync(user, role.Name ?? string.Empty);
                 model.Add(userRolesModel);
             }
 
@@ -376,7 +384,11 @@ namespace PetShopWeb.Controllers
                 return View(model);
             }
 
-            result = await _userManager.AddToRolesAsync(user, model.Where(x => x.IsSelected).Select(u => u.RoleName));
+            var selectedRoles = model
+                .Where(x => x.IsSelected && x.RoleName is not null)
+                .Select(u => u.RoleName!);
+
+            result = await _userManager.AddToRolesAsync(user, selectedRoles);
 
             if (!result.Succeeded)
             {
@@ -389,5 +401,4 @@ namespace PetShopWeb.Controllers
 
         #endregion
     }
-
 }

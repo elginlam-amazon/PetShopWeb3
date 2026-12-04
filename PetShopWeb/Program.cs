@@ -22,30 +22,31 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
     options.Password.RequireNonAlphanumeric = false;
 }).AddEntityFrameworkStores<PetShopContext>();
 
+builder.Services.AddHealthChecks();
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
     var ctx = scope.ServiceProvider.GetRequiredService<PetShopContext>();
-    ctx.Database.EnsureDeleted();
-    ctx.Database.EnsureCreated();
+    ctx.Database.Migrate();
 
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-    var adminRole = new IdentityRole("admin");
-    if(!ctx.Roles.Any())
-        roleManager.CreateAsync(adminRole).GetAwaiter().GetResult();
+    if (!ctx.Roles.Any())
+        await roleManager.CreateAsync(new IdentityRole("admin"));
 
-    if(!ctx.Users.Any(u => u.UserName == "Admin"))
+    if (!ctx.Users.Any(u => u.UserName == "Admin"))
     {
         var adminUser = new IdentityUser()
         {
             UserName = "admin@admin.com",
             Email = "admin@admin.com"
         };
-        var result = userManager.CreateAsync(adminUser, "Admin123").GetAwaiter().GetResult();
-        userManager.AddToRoleAsync(adminUser, adminRole.Name).GetAwaiter().GetResult();
+        var result = await userManager.CreateAsync(adminUser, "Admin123");
+        if (result.Succeeded)
+            await userManager.AddToRoleAsync(adminUser, "admin");
     }
 }
 
@@ -60,8 +61,7 @@ app.UseRouting();
 
 app.UseAuthorization();
 
-app.UseEndpoints(endpoints =>
-{
-    endpoints.MapControllerRoute("default", "{controller=Home}/{action=HomePage}/{id?}");
-});
+app.MapControllerRoute("default", "{controller=Home}/{action=HomePage}/{id?}");
+app.MapHealthChecks("/health");
+
 app.Run();
