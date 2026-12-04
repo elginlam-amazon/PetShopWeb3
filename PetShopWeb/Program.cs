@@ -37,15 +37,17 @@ using (var scope = app.Services.CreateScope())
     if(!ctx.Roles.Any())
         roleManager.CreateAsync(adminRole).GetAwaiter().GetResult();
 
-    if(!ctx.Users.Any(u => u.UserName == "Admin"))
+    const string adminUserName = "admin@admin.com";
+    if(!ctx.Users.Any(u => u.UserName == adminUserName))
     {
         var adminUser = new IdentityUser()
         {
-            UserName = "admin@admin.com",
-            Email = "admin@admin.com"
+            UserName = adminUserName,
+            Email = adminUserName
         };
         var result = userManager.CreateAsync(adminUser, "Admin123").GetAwaiter().GetResult();
-        userManager.AddToRoleAsync(adminUser, adminRole.Name!).GetAwaiter().GetResult();
+        if (result.Succeeded)
+            userManager.AddToRoleAsync(adminUser, adminRole.Name!).GetAwaiter().GetResult();
     }
 }
 
