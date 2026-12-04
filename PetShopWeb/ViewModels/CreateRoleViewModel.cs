@@ -1,10 +1,11 @@
-﻿using Microsoft.Build.Framework;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace PetShopWeb.ViewModels
 {
     public class CreateRoleViewModel
     {
-        [Required]
+        [Required(ErrorMessage = "Role Name is required")]
+        [Display(Name = "Role name")]
         public string? RoleName { get; set; }
     }
 }
