@@ -14,7 +14,7 @@ builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 
-string connectionString = builder.Configuration["ConnectionStrings:DefaultConnection"];
+string? connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<PetShopContext>(options => options.UseLazyLoadingProxies().UseSqlServer(connectionString));
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
 {
@@ -26,7 +26,8 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var ctx = scope.ServiceProvider.GetRequiredService<PetShopContext>();
-    ctx.Database.EnsureDeleted();
+    if (app.Environment.IsDevelopment())
+        ctx.Database.EnsureDeleted();
     ctx.Database.EnsureCreated();
 
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
@@ -36,15 +37,17 @@ using (var scope = app.Services.CreateScope())
     if(!ctx.Roles.Any())
         roleManager.CreateAsync(adminRole).GetAwaiter().GetResult();
 
-    if(!ctx.Users.Any(u => u.UserName == "Admin"))
+    const string adminUserName = "admin@admin.com";
+    if(!ctx.Users.Any(u => u.UserName == adminUserName))
     {
         var adminUser = new IdentityUser()
         {
-            UserName = "admin@admin.com",
-            Email = "admin@admin.com"
+            UserName = adminUserName,
+            Email = adminUserName
         };
         var result = userManager.CreateAsync(adminUser, "Admin123").GetAwaiter().GetResult();
-        userManager.AddToRoleAsync(adminUser, adminRole.Name).GetAwaiter().GetResult();
+        if (result.Succeeded)
+            userManager.AddToRoleAsync(adminUser, adminRole.Name!).GetAwaiter().GetResult();
     }
 }
 
@@ -59,8 +62,5 @@ app.UseRouting();
 
 app.UseAuthorization();
 
-app.UseEndpoints(endpoints =>
-{
-    endpoints.MapControllerRoute("default", "{controller=Home}/{action=HomePage}/{id?}");
-});
+app.MapControllerRoute("default", "{controller=Home}/{action=HomePage}/{id?}");
 app.Run();
