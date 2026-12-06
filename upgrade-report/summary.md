@@ -1,0 +1,1223 @@
+# 📊 Executive Report: PetShopWeb .NET 6.0 → .NET 10.0 Upgrade  
+  
+## 1. 📝 Executive Summary  
+PetShopWeb is an ASP.NET Core MVC pet shop built on SQL Server, EF Core and ASP.NET Core Identity. It was upgraded in place from **.NET 6.0** (out of support) to **.NET 10.0**. Microsoft Upgrade Assistant retargeted the project and its packages: 7 steps succeeded, 0 failed, 349 skipped. Kiro CLI then cleared every remaining warning and updated the container setup. ✅ **Outcome:** `dotnet build` succeeds with **0 errors and 0 warnings**, down from 3 warnings on the original .NET 6 build. The run started at 23:41:48 UTC and finished around 23:45 UTC. ⚠️ The repo has no test projects, so no automated tests could be run before or after the upgrade.  
+  
+## 2. 🏗️ Application Changes  
+- 🎯 **Target framework:** `net6.0` → `net10.0`. This removes the NETSDK1138 end-of-support warning.  
+- 📦 **EF Core / Identity:** Identity, Proxies, SqlServer and Tools were a mix of 6.0.11 and 7.0.0. All four are now on **10.0.15**, pinned to 10.0.x because 11.0.0 supports only net11.0.  
+- 🧰 **Scaffolding:** `Microsoft.VisualStudio.Web.CodeGeneration.Design` 6.0.10 → **10.0.3**.  
+- 🔒 **Security:** `NuGet.Packaging` and `NuGet.Protocol` are pinned to **6.12.5**. The scaffolding package pulled in 6.12.1 transitively, which is affected by advisory GHSA-g4vj-cjjj-v7hg (NU1901).  
+- 🐳 **Docker:** the SDK and ASP.NET base images moved 6.0 → **10.0**. `ASPNETCORE_HTTP_PORTS=80` is added because .NET 8+ images listen on 8080 by default.  
+- 🗂️ **Solution:** the `.sln` project type GUID is updated to the SDK-style C# GUID.  
+- 🧠 **Behaviour preserved:** CodeKB (an index of the pre-upgrade code) was used to map the old behaviour first. That covers the repositories, `PetShopContext` seeding, Identity setup, admin seeding and the `AccountController` user and role workflows. All of it is unchanged.  
+  
+## 3. 🛠️ Tools Used  
+- ⚙️ **.NET SDK 10.0.404:** build and restore verification.  
+- 🔄 **Microsoft .NET Upgrade Assistant 1.0.518.26217:** in-place framework upgrade of the project file and package mapping.  
+- 🤖 **Kiro CLI 3.8.2 with model `claude-opus-5.5`:** cleared warnings, fixed security and Docker issues, wrote the reports. It succeeded on the first attempt.  
+- 📚 **Supporting MCP servers:**  
+  - **CodeKB:** map of the old code.  
+  - **Microsoft Learn and Context7:** documentation lookups.  
+  - **Migration knowledge base:** migration patterns.  
+  
+## 4. 💻 Code Changes  
+6 files changed: 33 insertions and 37 deletions.  
+- 🧭 **`Program.cs`:**  
+  - `UseEndpoints(...)` is replaced with top-level `app.MapControllerRoute(...)` (analyzer ASP0014). The route is the same.  
+  - Nullable annotations were added for the connection string (`string?`) and the admin role name.  
+- 👤 **`Controllers/AccountController.cs`:** clears 15 nullable warnings (CS8604, CS8620). These appeared because Identity APIs gained nullable annotations in .NET 7+. The fixes are null-forgiving operators where `[Required]` validation or Identity already guarantees a value. Runtime logic is unchanged.  
+- 🖼️ **`Attributes/ImageExtensionAttribute.cs`:** the local `path` is now `string?` (CS8600).  
+- 📄 **`PetShopWeb.csproj`:** new target framework and package versions, as described above.  
+- 🐳 **`Dockerfile`:** new image tags and the HTTP port setting.  
+  
+## 5. ⏱️ Time Savings Estimate  
+- 🧮 **Scope:** one small MVC project, a six-package realignment, 21 warnings fixed, a security advisory and a container update.  
+- 👩‍💻 **Manual estimate:** about **4–6 hours**. That covers checking package compatibility (including the 11.0.0 trap), researching the advisory, fixing warnings, learning the Docker port behaviour, verifying builds and writing documentation.  
+- ⚡ **Automated run:** about **4 minutes** of wall-clock time.  
+- 💰 **Estimated savings:** about **4–6 engineer-hours**, roughly 95%. Human review time is not included.  
+  
+## 6. 🚀 Next Steps  
+- 🧪 **Validation:**  
+  - ▶️ Run the app against SQL Server. Smoke-test login and registration, the admin user and role screens, the catalog, animal details, comments and image upload.  
+  - 🐳 Build the Docker image. Check whether `dotnet publish` in `/app` gets confused by having both the csproj and the `.sln` copied in.  
+  - 🔁 Rebuild and republish the `yarins2000/petshopapp` image. docker-compose still uses the prebuilt `1.0` tag.  
+  - ✅ Add a test project, either xUnit with `WebApplicationFactory` or repository unit tests. Today the repo has no regression safety net.  
+- 🛡️ **Improvements:**  
+  - ⚠️ `EnsureDeleted()` runs on every startup and wipes the database in every environment. Limit it to Development or switch to EF migrations.  
+  - 🔑 A commented-out `sa` password is in `appsettings.json`. Remove it and use user-secrets or environment variables.  
+  - 🔢 Port `433` in the Dockerfile and docker-compose is probably a typo for `443`. Also, no HTTPS endpoint is configured.  
+  - ⏳ Replace the `.GetAwaiter().GetResult()` seeding calls with `await` in top-level `Program.cs`.  
+  - 📖 Update the README, which still says "ASP.NET Core 6".  
+
+## Kiro credit usage
+
+💳 Kiro CLI credits used: 9.67  
+Includes 0.69 for job setup (startup smoke test and knowledge-base indexing).  
+
+## Codebase index refresh
+
+- Outcome: Index current
+- Reason: Index current at ec964657e68e48b475e530e91f5e5d5c8addb61e.
+- Previously indexed commit: ec964657e68e48b475e530e91f5e5d5c8addb61e
+- Source commit at transformation start: ec964657e68e48b475e530e91f5e5d5c8addb61e
+- Duration: 0.0s
+
+## Requirements register refresh
+
+- Outcome: Refreshed
+- Duration: 3.9s
+
+## Feature Parity Verification
+
+- Requirements evaluated: 153
+- Satisfied: 153
+- Regressions: 0
+- Unverified: 0
+- Behaviour-judged (changed requirements): 60
+- Functional: 65 evaluated, 65 satisfied, 0 regression(s), 0 unverified
+- Non-functional: 2 evaluated, 2 satisfied, 0 regression(s), 0 unverified
+- Code: 86 evaluated, 86 satisfied, 0 regression(s), 0 unverified
+
+### Verdict coverage
+
+Of 153 requirement(s): 0 test-backed, 60 behaviour-judged, 93 unchanged-by-construction, 0 unverified.
+
+> **Test evidence.** No verdict is test-backed: this iteration's parity evidence carries no test results: the transformer that ran it did not report any.
+
+No regressions were detected; every requirement is satisfied.
+
+### Satisfied (153) — reasoning
+
+- **FR-add-new-animal-edc7d966** (Code): WHEN a caller invokes AddNewAnimal, the AdministratorController SHALL persist the new animal and redirect to the ShowCatalog action.
+  - Acceptance criteria:
+    - AC1: IF ModelState.IsValid, THEN the AdministratorController SHALL return RedirectToAction\("ShowCatalog", controllerName: "Catalog"\) \(a redirect to the ShowCatalog action\).
+    - AC2: WHEN AddNewAnimal runs, the AdministratorController SHALL call \_animalRepository.AddNewAnimal\(newAnimal\).
+    - AC3: WHEN AddNewAnimal runs, the AdministratorController SHALL set ViewBag.Categories to \_categoryRepository.GetCategories\(\) and set ViewBag.AddOrEdit to "Add".
+    - AC4: WHEN AddNewAnimal runs, the AdministratorController SHALL call GetCategories.
+    - AC5: IF \!ModelState.IsValid, THEN the AdministratorController SHALL return View\(\) \(a view result\).
+    - AC6: WHEN AddNewAnimal is invoked, the AdministratorController SHALL accept newAnimal of type Animal.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-authorization-fo-2a3d29f5** (Code): WHEN PetShopWeb.ViewModels.CreateRoleViewModel.RoleName is used, the CreateRoleViewModel SHALL expose the role name value as a string?.
+  - Acceptance criteria:
+    - AC1: The CreateRoleViewModel SHALL expose RoleName as a string? property with public get and set accessors.
+    - AC2: IF RoleName is null, empty or white space, THEN the CreateRoleViewModel SHALL reject it as invalid \(\[Required\]\).
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-communication-fo-a3427fad** (Code): WHEN PetShopWeb.ViewModels.EditUserViewModel.Email is used, the EditUserViewModel SHALL expose the email value as a string?.
+  - Acceptance criteria:
+    - AC1: The EditUserViewModel SHALL expose Email as a string? property with public get and set accessors.
+    - AC2: IF Email is null, empty or white space, THEN the EditUserViewModel SHALL reject it as invalid \(\[Required\]\).
+    - AC3: IF Email is set and is not an e-mail address, THEN the EditUserViewModel SHALL reject it as invalid \(\[EmailAddress\]\).
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-add-comment-eacfabf7** (Code): WHEN a caller invokes AddComment, the CommentRepository SHALL save the changes.
+  - Acceptance criteria:
+    - AC1: WHEN AddComment runs, the CommentRepository SHALL save the changes via context.SaveChanges\(\).
+    - AC2: WHEN AddComment is invoked, the CommentRepository SHALL accept animalId of type int and commentText of type string.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-delete-animal-a7096e13** (Code): WHEN a caller invokes DeleteAnimal, the AnimalRepository SHALL delete the animal.
+  - Acceptance criteria:
+    - AC1: WHEN DeleteAnimal runs, the AnimalRepository SHALL save the changes via context.SaveChanges\(\).
+    - AC2: WHEN DeleteAnimal is invoked, the AnimalRepository SHALL accept id of type int.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-get-animal-id-48a0c889** (Code): WHEN a caller invokes GetAnimalById, the AnimalRepository SHALL return the animal for the given id.
+  - Acceptance criteria:
+    - AC1: WHEN GetAnimalById completes normally, the AnimalRepository SHALL return context.Animals\!.Find\(id\).
+    - AC2: WHEN GetAnimalById is invoked, the AnimalRepository SHALL accept id of type int.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-get-animals-category-4d12884a** (Code): WHEN a caller invokes GetAnimalsByCategory, the CategoryRepository SHALL return the animals for the given category.
+  - Acceptance criteria:
+    - AC1: IF category is not null, THEN the CategoryRepository SHALL return category.Animals\!.
+    - AC2: WHEN GetAnimalsByCategory completes normally, the CategoryRepository SHALL return context.Animals\!.
+    - AC3: WHEN GetAnimalsByCategory is invoked, the CategoryRepository SHALL accept categoryId of type int.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-get-animals-ef3531fb** (Code): WHEN a caller invokes GetAnimals, the AnimalRepository SHALL return the animals.
+  - Acceptance criteria:
+    - AC1: WHEN GetAnimals completes normally, the AnimalRepository SHALL return context.Animals\!.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-get-categories-56fe18be** (Code): WHEN a caller invokes GetCategories, the CategoryRepository SHALL return the categories.
+  - Acceptance criteria:
+    - AC1: WHEN GetCategories completes normally, the CategoryRepository SHALL return context.Categories\!.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-get-most-reviewed-animal-379125ef** (Code): WHEN a caller invokes GetMostReviewedAnimals, the AnimalRepository SHALL return the most reviewed animals for the given animals count.
+  - Acceptance criteria:
+    - AC1: WHEN GetMostReviewedAnimals completes normally, the AnimalRepository SHALL return context.Animals\!.OrderByDescending\(a => a.Comments\!.Count\).Take\(animalsCount\).ToList\(\).
+    - AC2: WHEN GetMostReviewedAnimals is invoked, the AnimalRepository SHALL accept animalsCount of type int.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-get-roles-8fd198de** (Code): WHEN a caller invokes GetRoles, the AccountRepository SHALL return the roles.
+  - Acceptance criteria:
+    - AC1: WHEN GetRoles completes normally, the AccountRepository SHALL return roleManager.Roles.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-get-users-a1197de7** (Code): WHEN a caller invokes GetUsers, the AccountRepository SHALL return the users.
+  - Acceptance criteria:
+    - AC1: WHEN GetUsers completes normally, the AccountRepository SHALL return userManager.Users.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-authentication-f-084910e9** (Code): WHEN PetShopWeb.ViewModels.LoginViewModel.Password is used, the LoginViewModel SHALL expose the password value as a string?.
+  - Acceptance criteria:
+    - AC1: The LoginViewModel SHALL expose Password as a string? property with public get and set accessors.
+    - AC2: IF Password is null, empty or white space, THEN the LoginViewModel SHALL reject it as invalid \(\[Required\]\).
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-communication-fo-1eba70e5** (Code): WHEN PetShopWeb.Models.Animal.Name is used, the Animal SHALL expose the name value as a string?.
+  - Acceptance criteria:
+    - AC1: The Animal SHALL expose Name as a string? property with public get and set accessors.
+    - AC2: IF Name is null, empty or white space, THEN the Animal SHALL reject it as invalid \(\[Required\(ErrorMessage = "Please specify a name"\)\]\) with the message "Please specify a name".
+    - AC3: IF Name is set and is longer than 20, THEN the Animal SHALL reject it as invalid \(\[MaxLength\(20\)\]\).
+    - AC4: IF Name is set and does not match @​"^\[a-zA-Z\]+$", THEN the Animal SHALL reject it as invalid \(\[RegularExpression\(@​"^\[a-zA-Z\]+$", ErrorMessage = "Only letters allowed"\)\]\) with the message "Only letters allowed".
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-an-d7f8bdd1** (Code): WHEN PetShopWeb.Data.PetShopContext.Animals is used, the PetShopContext SHALL expose the animals value as a DbSet&lt;Animal>?.
+  - Acceptance criteria:
+    - AC1: The PetShopContext SHALL expose Animals as a DbSet&lt;Animal>? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-co-504ab088** (Code): WHEN PetShopWeb.Data.PetShopContext.Comments is used, the PetShopContext SHALL expose the comments value as a DbSet&lt;Comment>?.
+  - Acceptance criteria:
+    - AC1: The PetShopContext SHALL expose Comments as a DbSet&lt;Comment>? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-id-ad939189** (Code): WHEN PetShopWeb.ViewModels.EditRoleViewModel.Id is used, the EditRoleViewModel SHALL expose the id value as a string?.
+  - Acceptance criteria:
+    - AC1: The EditRoleViewModel SHALL expose Id as a string? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-is-4707572d** (Code): WHEN PetShopWeb.ViewModels.UserRoleViewModel.IsSelected is used, the UserRoleViewModel SHALL expose the is selected value as a bool.
+  - Acceptance criteria:
+    - AC1: The UserRoleViewModel SHALL expose IsSelected as a bool property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-update-animal-08d79a10** (Code): WHEN a caller invokes UpdateAnimal, the AnimalRepository SHALL update the animal.
+  - Acceptance criteria:
+    - AC1: WHEN UpdateAnimal runs, the AnimalRepository SHALL save the changes via context.SaveChanges\(\).
+    - AC2: WHEN UpdateAnimal is invoked, the AnimalRepository SHALL accept id of type int and updatedAnimal of type Animal.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-add-new-comment-ee53ac77** (Code): WHEN a caller invokes AddNewComment, the AnimalDetailsController SHALL redirect to the AnimalDetails action.
+  - Acceptance criteria:
+    - AC1: IF \_commentRepository.IsCommentExist\(animalId, commentText\), THEN the AnimalDetailsController SHALL return View\("AnimalDetails", model: \_animalRepository.GetAnimalById\(animalId\)\) \(the AnimalDetails view\).
+    - AC2: WHEN AddNewComment runs, the AnimalDetailsController SHALL call \_commentRepository.AddComment\(animalId, commentText\).
+    - AC3: WHEN AddNewComment runs, the AnimalDetailsController SHALL call IsCommentExist and GetAnimalById.
+    - AC4: WHEN AddNewComment completes normally, the AnimalDetailsController SHALL return RedirectToAction\("AnimalDetails", routeValues: new { animalId }\) \(a redirect to the AnimalDetails action\).
+    - AC5: The AnimalDetailsController SHALL serve AddNewComment only for HTTP POST requests \(\[HttpPost\]\).
+    - AC6: WHEN AddNewComment is invoked, the AnimalDetailsController SHALL accept animalId of type int and commentText of type string.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-confirm-password-4a189ba0** (Code): WHEN PetShopWeb.ViewModels.RegisterViewModel.ConfirmPassword is used, the RegisterViewModel SHALL expose the confirm password value as a string?.
+  - Acceptance criteria:
+    - AC1: The RegisterViewModel SHALL expose ConfirmPassword as a string? property with public get and set accessors.
+    - AC2: IF ConfirmPassword differs from Password, THEN the RegisterViewModel SHALL reject it as invalid \(\[Compare\(nameof\(Password\), ErrorMessage = "Password and its confirmation do not match"\)\]\) with the message "Password and its confirmation do not match".
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-create-role-1cc239e5** (Code): WHEN a caller invokes CreateRole, the AccountController SHALL render the CreateRole view with the rolemodel.
+  - Acceptance criteria:
+    - AC1: IF identityResult.Succeeded, THEN the AccountController SHALL return RedirectToAction\("RolesManager"\) \(a redirect to the RolesManager action\).
+    - AC2: WHEN CreateRole runs, the AccountController SHALL call \_roleManager.CreateAsync\(identityRole\).
+    - AC3: WHEN CreateRole completes normally, the AccountController SHALL return View\(rolemodel\) \(a view result\).
+    - AC4: The AccountController SHALL serve CreateRole only for HTTP POST requests \(\[HttpPost\]\).
+    - AC5: WHEN CreateRole is invoked, the AccountController SHALL accept rolemodel of type CreateRoleViewModel.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER implementations of CreateRole are identical in logic and structure; the view is returned with rolemodel in both cases.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-delete-as-part-workflow-4816d325** (Code): WHEN a caller invokes Delete, the AdministratorController SHALL delete the animal with the given id and redirect to the ManageAnimals action.
+  - Acceptance criteria:
+    - AC1: WHEN Delete runs, the AdministratorController SHALL call \_animalRepository.DeleteAnimal\(id\).
+    - AC2: WHEN Delete completes normally, the AdministratorController SHALL return RedirectToAction\("ManageAnimals"\) \(a redirect to the ManageAnimals action\).
+    - AC3: WHEN Delete is invoked, the AdministratorController SHALL accept id of type int.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-delete-role-ffa3bc63** (Code): WHEN a caller invokes DeleteRole, the AccountController SHALL return an HTTP 404 Not Found result.
+  - Acceptance criteria:
+    - AC1: IF role is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+    - AC2: IF result.Succeeded, THEN the AccountController SHALL return RedirectToAction\("RolesManager"\) \(a redirect to the RolesManager action\).
+    - AC3: WHEN DeleteRole runs, the AccountController SHALL call \_roleManager.DeleteAsync\(role\).
+    - AC4: WHEN DeleteRole runs, the AccountController SHALL set ViewBag.ErrorMessage to $"Role with Id - {id} hasn't been found".
+    - AC5: WHEN DeleteRole completes normally, the AccountController SHALL return View\("RolesManager"\) \(the RolesManager view\).
+    - AC6: WHEN DeleteRole is invoked, the AccountController SHALL accept id of type string.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: DeleteRole implementation is unchanged between BEFORE and AFTER; the NotFound\(\) return path remains intact.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-delete-user-fc0decee** (Code): WHEN a caller invokes DeleteUser, the AccountController SHALL return an HTTP 404 Not Found result.
+  - Acceptance criteria:
+    - AC1: IF user is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+    - AC2: IF result.Succeeded, THEN the AccountController SHALL return RedirectToAction\("UsersManager"\) \(a redirect to the UsersManager action\).
+    - AC3: WHEN DeleteUser runs, the AccountController SHALL call \_userManager.DeleteAsync\(user\).
+    - AC4: WHEN DeleteUser runs, the AccountController SHALL set ViewBag.ErrorMessage to $"User with Id - {id} hasn't been found".
+    - AC5: WHEN DeleteUser completes normally, the AccountController SHALL return View\("UsersManager"\) \(the UsersManager view\).
+    - AC6: WHEN DeleteUser is invoked, the AccountController SHALL accept id of type string.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: DeleteUser implementation is unchanged between BEFORE and AFTER; the NotFound\(\) return path remains intact.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authentication-f-c6f331b3** (Code): WHEN a caller invokes Login, the AccountController SHALL render the Login view with the loginmodel.
+  - Acceptance criteria:
+    - AC1: IF \!string.IsNullOrEmpty\(returnUrl\), THEN the AccountController SHALL return LocalRedirect\(returnUrl\) \(a local redirect\).
+    - AC2: IF string.IsNullOrEmpty\(returnUrl\), THEN the AccountController SHALL return RedirectToAction\("HomePage", "Home"\) \(a redirect to the HomePage action of the Home controller\).
+    - AC3: WHEN Login completes normally, the AccountController SHALL return View\(loginmodel\) \(a view result\).
+    - AC4: The AccountController SHALL serve Login only for HTTP POST requests \(\[HttpPost\]\).
+    - AC5: The AccountController SHALL let unauthenticated callers invoke Login \(\[AllowAnonymous\]\).
+    - AC6: WHEN Login is invoked, the AccountController SHALL accept loginmodel of type LoginViewModel and returnUrl of type string?.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is the addition of null-forgiving operators \(\!\) on loginmodel.Email and loginmodel.Password, likely due to nullable reference types being enabled after the upgrade. The control flow, rendering of the Login view with loginmodel, and redirect logic remain identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authentication-f-44febb9b** (Code): WHEN a caller invokes RolesManager, the AccountController SHALL render the RolesManager view.
+  - Acceptance criteria:
+    - AC1: WHEN RolesManager runs, the AccountController SHALL call GetRoles.
+    - AC2: WHEN RolesManager completes normally, the AccountController SHALL return View\(\_accountRepository.GetRoles\(\)\) \(a view result\).
+    - AC3: IF the caller does not satisfy \[Authorize\], THEN the AccountController SHALL refuse the request before RolesManager runs.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The code is unchanged \(aside from line number annotation\), still returning View with roles from the repository.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authorization-fo-a66e6d19** (Code): WHEN a caller invokes AccessDenied, the AccountController SHALL render the AccessDenied view.
+  - Acceptance criteria:
+    - AC1: WHEN AccessDenied completes normally, the AccountController SHALL return View\(\) \(a view result\).
+    - AC2: The AccountController SHALL serve AccessDenied only for HTTP GET requests \(\[HttpGet\]\).
+    - AC3: The AccountController SHALL let unauthenticated callers invoke AccessDenied \(\[AllowAnonymous\]\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The code is identical before and after, returning View\(\) for AccessDenied.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authorization-fo-588119a0** (Code): WHEN a caller creates an AccountController, the AccountController SHALL initialize the AccountController with the given user manager, sign in manager, role manager and account repository.
+  - Acceptance criteria:
+    - AC1: WHEN AccountController is constructed, the AccountController SHALL store userManager in \_userManager, store signInManager in \_signInManager and store roleManager in \_roleManager.
+    - AC2: WHEN AccountController is constructed, the AccountController SHALL store accountRepository in \_accountRepository.
+    - AC3: WHEN AccountController is constructed, the AccountController SHALL accept userManager of type UserManager&lt;IdentityUser>, signInManager of type SignInManager&lt;IdentityUser>, roleManager of type RoleManager&lt;IdentityRole> and accountRepository of type IAccountRepository.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The constructor code is byte-for-byte identical between BEFORE and AFTER; no behavioural change.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authorization-fo-c42fe11e** (Code): WHEN a caller creates an AccountRepository, the AccountRepository SHALL initialize the AccountRepository with the given role manager and user manager.
+  - Acceptance criteria:
+    - AC1: WHEN AccountRepository is constructed, the AccountRepository SHALL store roleManager in this.roleManager and store userManager in this.userManager.
+    - AC2: WHEN AccountRepository is constructed, the AccountRepository SHALL accept roleManager of type RoleManager&lt;IdentityRole> and userManager of type UserManager&lt;IdentityUser>.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-authorization-fo-b8d224fa** (Code): WHEN a caller invokes EditRole, the AccountController SHALL update the specified role based on the submitted data.
+  - Acceptance criteria:
+    - AC1: IF role is null, THEN the AccountController SHALL return View\(nameof\(RolesManager\)\) \(a view result\).
+    - AC2: IF \!\(role is null\), THEN the AccountController SHALL return View\(editModel\) \(a view result\).
+    - AC3: IF result.Succeeded, THEN the AccountController SHALL return RedirectToAction\("RolesManager"\) \(a redirect to the RolesManager action\).
+    - AC4: WHEN EditRole runs, the AccountController SHALL call \_roleManager.UpdateAsync\(role\).
+    - AC5: WHEN EditRole completes normally, the AccountController SHALL return a value of type IActionResult.
+    - AC6: WHEN EditRole is invoked, the AccountController SHALL accept editModel of type EditRoleViewModel.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is the addition of a null-forgiving operator \(\!\) on editModel.Id, which is a compile-time nullability annotation with no runtime behaviour change. The logic flow for updating the role remains identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authorization-fo-7e07bf41** (Code): WHEN a caller invokes EditUsersInRole, the AccountController SHALL redirect to the EditRole action.
+  - Acceptance criteria:
+    - AC1: IF role is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+    - AC2: IF \!\(i < \(model.Count - 1\)\), THEN the AccountController SHALL return RedirectToAction\("EditRole", new { Id = roleId }\) \(a redirect to the EditRole action\).
+    - AC3: WHEN EditUsersInRole runs, the AccountController SHALL call \_userManager.AddToRoleAsync\(user, role.Name\) and call \_userManager.RemoveFromRoleAsync\(user, role.Name\).
+    - AC4: WHEN EditUsersInRole runs, the AccountController SHALL set ViewBag.ErrorMessage to $"Role with id - {roleId} hasn't been found".
+    - AC5: WHEN EditUsersInRole completes normally, the AccountController SHALL return RedirectToAction\("EditRole", new { Id = roleId }\) \(a redirect to the EditRole action\).
+    - AC6: WHEN EditUsersInRole is invoked, the AccountController SHALL accept model of type List&lt;UserRoleViewModel> and roleId of type string.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The changes add null-forgiving operators \(\!\) to FindByIdAsync results and role.Name usages, which are purely compile-time nullability annotations. The control flow, role lookup, user role assignment/removal logic, and redirect to EditRole action remain unchanged.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authorization-fo-d39cb7a3** (Code): WHEN a caller invokes ManageUserRoles, the AccountController SHALL render the ManageUserRoles view with the model.
+  - Acceptance criteria:
+    - AC1: IF user is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+    - AC2: IF \!result.Succeeded, THEN the AccountController SHALL return View\(model\) \(a view result\).
+    - AC3: WHEN ManageUserRoles runs, the AccountController SHALL call \_userManager.RemoveFromRolesAsync\(user, roles\) and call \_userManager.AddToRolesAsync\(user, model.Where\(x => x.IsSelected\).Select\(u => u.RoleName\)\).
+    - AC4: WHEN ManageUserRoles runs, the AccountController SHALL set ViewBag.ErrorMessage to $"User with id - {userId} hasn't been found".
+    - AC5: IF result.Succeeded, THEN the AccountController SHALL return RedirectToAction\("EditUser", new { Id = userId }\) \(a redirect to the EditUser action\).
+    - AC6: WHEN ManageUserRoles is invoked, the AccountController SHALL accept model of type List&lt;UserRolesViewModel> and userId of type string.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is adding a null-forgiving operator \(u.RoleName\!\) on the RoleName property passed to AddToRolesAsync. This is a compile-time nullability annotation change with no effect on runtime behavior; the controller logic, flow, and returned views/redirects remain identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-authorization-fo-e38474e8** (Code): WHEN PetShopWeb.ViewModels.UserRolesViewModel.RoleId is used, the UserRolesViewModel SHALL expose the role id value as a string?.
+  - Acceptance criteria:
+    - AC1: The UserRolesViewModel SHALL expose RoleId as a string? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-authorization-fo-464471d1** (Code): WHEN PetShopWeb.ViewModels.EditUserViewModel.Roles is used, the EditUserViewModel SHALL expose the roles value as a List&lt;string>?.
+  - Acceptance criteria:
+    - AC1: The EditUserViewModel SHALL expose Roles as a List&lt;string>? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-communication-fo-bd896c46** (Code): WHEN PetShopWeb.Models.Animal.Age is used, the Animal SHALL expose the age value as an int.
+  - Acceptance criteria:
+    - AC1: The Animal SHALL expose Age as an int property with public get and set accessors.
+    - AC2: IF Age is null, THEN the Animal SHALL reject it as invalid \(\[Required\(ErrorMessage = "Please specify an age"\)\]\) with the message "Please specify an age".
+    - AC3: IF Age is set and is outside 1 to 200, THEN the Animal SHALL reject it as invalid \(\[Range\(1, 200, ErrorMessage = "The age must be between 1-200"\)\]\) with the message "The age must be between 1-200".
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-communication-fo-3cebd860** (Code): WHEN PetShopWeb.Models.Animal.CategoryId is used, the Animal SHALL expose the category id value as an int.
+  - Acceptance criteria:
+    - AC1: The Animal SHALL expose CategoryId as an int property with public get and set accessors.
+    - AC2: IF CategoryId is null, THEN the Animal SHALL reject it as invalid \(\[Required\(ErrorMessage = "Must choose a category"\)\]\) with the message "Must choose a category".
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-communication-fo-4d3fb7d0** (Code): WHEN PetShopWeb.Models.Animal.Description is used, the Animal SHALL expose the description value as a string?.
+  - Acceptance criteria:
+    - AC1: The Animal SHALL expose Description as a string? property with public get and set accessors.
+    - AC2: IF Description is null, empty or white space, THEN the Animal SHALL reject it as invalid \(\[Required\(ErrorMessage = "Please specify a description"\)\]\) with the message "Please specify a description".
+    - AC3: IF Description is set and is longer than 5000 characters, THEN the Animal SHALL reject it as invalid \(\[StringLength\(5000, ErrorMessage = "Description can be up to 5000 characters"\)\]\) with the message "Description can be up to 5000 characters".
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-communication-fo-5260a950** (Code): WHEN PetShopWeb.Models.Animal.ImagePath is used, the Animal SHALL expose the image path value as a string?.
+  - Acceptance criteria:
+    - AC1: The Animal SHALL expose ImagePath as a string? property with public get and set accessors.
+    - AC2: IF ImagePath is null, empty or white space, THEN the Animal SHALL reject it as invalid \(\[Required\(ErrorMessage = "Please specify a photo"\)\]\) with the message "Please specify a photo".
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-configuration-fo-2a36e327** (Code): WHEN a caller creates a PetShopContext, the PetShopContext SHALL initialize the PetShopContext with the given options.
+  - Acceptance criteria:
+    - AC1: WHEN PetShopContext is constructed, the PetShopContext SHALL accept options of type DbContextOptions.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-logging-for-logo-d454b60d** (Code): WHEN a caller invokes Logout, the AccountController SHALL redirect to the HomePage action of the Home controller.
+  - Acceptance criteria:
+    - AC1: WHEN Logout completes normally, the AccountController SHALL return RedirectToAction\("HomePage", "Home"\) \(a redirect to the HomePage action of the Home controller\).
+    - AC2: The AccountController SHALL serve Logout only for HTTP POST requests \(\[HttpPost\]\).
+    - AC3: The AccountController SHALL let unauthenticated callers invoke Logout \(\[AllowAnonymous\]\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The code is textually identical between BEFORE and AFTER \(only line number shifted by one, likely due to unrelated file changes\). Behavior of signing out and redirecting to HomePage is unchanged.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-logging-for-show-a88619ad** (Code): WHEN a caller invokes ShowCatalog, the CatalogController SHALL render the ShowCatalog view.
+  - Acceptance criteria:
+    - AC1: IF id is 0, THEN the CatalogController SHALL return View\(\_animalRepository.GetAnimals\(\)\) \(a view result\).
+    - AC2: WHEN ShowCatalog runs, the CatalogController SHALL set ViewBag.Categories to \_categoryRepository.GetCategories\(\).
+    - AC3: WHEN ShowCatalog runs, the CatalogController SHALL call GetCategories, GetAnimals and GetAnimalsByCategory.
+    - AC4: WHEN ShowCatalog completes normally, the CatalogController SHALL return View\(\_categoryRepository.GetAnimalsByCategory\(id\)\) \(a view result\).
+    - AC5: WHEN ShowCatalog is invoked, the CatalogController SHALL accept id of type int.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-35b46260** (Code): WHEN a caller creates an AdministratorController, the AdministratorController SHALL initialize the AdministratorController with the given category repository, animal repository and web host environment.
+  - Acceptance criteria:
+    - AC1: WHEN AdministratorController is constructed, the AdministratorController SHALL store categoryRepository in \_categoryRepository, store animalRepository in \_animalRepository and store webHostEnvironment in \_webHostEnvironment.
+    - AC2: WHEN AdministratorController is constructed, the AdministratorController SHALL accept categoryRepository of type ICategoryRepository, animalRepository of type IAnimalRepository and webHostEnvironment of type IWebHostEnvironment.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-920d62e7** (Code): WHEN a caller creates an AnimalDetailsController, the AnimalDetailsController SHALL initialize the AnimalDetailsController with the given animal repository and comment repository.
+  - Acceptance criteria:
+    - AC1: WHEN AnimalDetailsController is constructed, the AnimalDetailsController SHALL store animalRepository in \_animalRepository and store commentRepository in \_commentRepository.
+    - AC2: WHEN AnimalDetailsController is constructed, the AnimalDetailsController SHALL accept animalRepository of type IAnimalRepository and commentRepository of type ICommentRepository.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-adc9dd44** (Code): WHEN a caller creates an AnimalRepository, the AnimalRepository SHALL initialize the AnimalRepository with the given context.
+  - Acceptance criteria:
+    - AC1: WHEN AnimalRepository is constructed, the AnimalRepository SHALL store context in this.context.
+    - AC2: WHEN AnimalRepository is constructed, the AnimalRepository SHALL accept context of type PetShopContext.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-9e138d24** (Code): WHEN a caller creates a CatalogController, the CatalogController SHALL initialize the CatalogController with the given animal repository and category repository.
+  - Acceptance criteria:
+    - AC1: WHEN CatalogController is constructed, the CatalogController SHALL store animalRepository in \_animalRepository and store categoryRepository in \_categoryRepository.
+    - AC2: WHEN CatalogController is constructed, the CatalogController SHALL accept animalRepository of type IAnimalRepository and categoryRepository of type ICategoryRepository.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-fa6726b8** (Code): WHEN a caller creates a CategoryRepository, the CategoryRepository SHALL initialize the CategoryRepository with the given context.
+  - Acceptance criteria:
+    - AC1: WHEN CategoryRepository is constructed, the CategoryRepository SHALL store context in this.context.
+    - AC2: WHEN CategoryRepository is constructed, the CategoryRepository SHALL accept context of type PetShopContext.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-3c4f4789** (Code): WHEN a caller creates a CommentRepository, the CommentRepository SHALL initialize the CommentRepository with the given context.
+  - Acceptance criteria:
+    - AC1: WHEN CommentRepository is constructed, the CommentRepository SHALL store context in this.context.
+    - AC2: WHEN CommentRepository is constructed, the CommentRepository SHALL accept context of type PetShopContext.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-9df0d41d** (Code): WHEN a caller creates a HomeController, the HomeController SHALL initialize the HomeController with the given animal repository.
+  - Acceptance criteria:
+    - AC1: WHEN HomeController is constructed, the HomeController SHALL store animalRepository in \_animalRepository.
+    - AC2: WHEN HomeController is constructed, the HomeController SHALL accept animalRepository of type IAnimalRepository.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-b4bcc7bc** (Code): WHEN a caller invokes an operation of IAccountRepository, the IAccountRepository SHALL provide the operations GetRoles and GetUsers.
+  - Acceptance criteria:
+    - AC1: The IAccountRepository SHALL expose the operations GetRoles and GetUsers.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-1da65e85** (Code): WHEN a caller invokes an operation of IAnimalRepository, the IAnimalRepository SHALL provide the operations GetAnimals, GetAnimalById, GetMostReviewedAnimals, AddNewAnimal, UpdateAnimal and DeleteAnimal.
+  - Acceptance criteria:
+    - AC1: The IAnimalRepository SHALL expose the operations GetAnimals, GetAnimalById, GetMostReviewedAnimals, AddNewAnimal and UpdateAnimal \(+1 more\).
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-7e408d58** (Code): WHEN a caller invokes an operation of ICategoryRepository, the ICategoryRepository SHALL provide the operations GetCategories and GetAnimalsByCategory.
+  - Acceptance criteria:
+    - AC1: The ICategoryRepository SHALL expose the operations GetCategories and GetAnimalsByCategory.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-persistence-for-0cc8eca2** (Code): WHEN a caller invokes an operation of ICommentRepository, the ICommentRepository SHALL provide the operations AddComment and IsCommentExist.
+  - Acceptance criteria:
+    - AC1: The ICommentRepository SHALL expose the operations AddComment and IsCommentExist.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-an-f4ec96e0** (Code): WHEN PetShopWeb.Models.Comment.AnimalId is used, the Comment SHALL expose the animal id value as an int.
+  - Acceptance criteria:
+    - AC1: The Comment SHALL expose AnimalId as an int property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-an-3e928eaf** (Code): WHEN PetShopWeb.Models.Comment.Animal is used, the Comment SHALL expose the animal value as an Animal?.
+  - Acceptance criteria:
+    - AC1: The Comment SHALL expose Animal as an Animal? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-ca-b4e54e10** (Code): WHEN PetShopWeb.Data.PetShopContext.Categories is used, the PetShopContext SHALL expose the categories value as a DbSet&lt;Category>?.
+  - Acceptance criteria:
+    - AC1: The PetShopContext SHALL expose Categories as a DbSet&lt;Category>? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-ca-85cb0478** (Code): WHEN PetShopWeb.Models.Animal.Category is used, the Animal SHALL expose the category value as a Category?.
+  - Acceptance criteria:
+    - AC1: The Animal SHALL expose Category as a Category? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-cl-a11ccd73** (Code): WHEN PetShopWeb.ViewModels.EditUserViewModel.Claims is used, the EditUserViewModel SHALL expose the claims value as a List&lt;string>?.
+  - Acceptance criteria:
+    - AC1: The EditUserViewModel SHALL expose Claims as a List&lt;string>? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-is-38e417a4** (Code): WHEN a caller invokes IsEmailInUse, the AccountController SHALL report whether the given email address is already registered to an existing user.
+  - Acceptance criteria:
+    - AC1: IF user is null, THEN the AccountController SHALL return Json\(true\) \(a JSON result\).
+    - AC2: IF \!\(user is null\), THEN the AccountController SHALL return Json\($"The provided email - {email} is already in use"\) \(a JSON result\).
+    - AC3: WHEN IsEmailInUse completes normally, the AccountController SHALL return a value of type IActionResult.
+    - AC4: The AccountController SHALL let unauthenticated callers invoke IsEmailInUse \(\[AllowAnonymous\]\).
+    - AC5: WHEN IsEmailInUse is invoked, the AccountController SHALL accept email of type string.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The code is identical between BEFORE and AFTER aside from a trivial line number shift. The logic for checking email existence and returning Json results is unchanged.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-handles-retrieval-for-us-dc426969** (Code): WHEN PetShopWeb.ViewModels.UserRoleViewModel.UserId is used, the UserRoleViewModel SHALL expose the user id value as a string?.
+  - Acceptance criteria:
+    - AC1: The UserRoleViewModel SHALL expose UserId as a string? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-us-25d8decf** (Code): WHEN PetShopWeb.ViewModels.UserRoleViewModel.UserName is used, the UserRoleViewModel SHALL expose the user name value as a string?.
+  - Acceptance criteria:
+    - AC1: The UserRoleViewModel SHALL expose UserName as a string? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-retrieval-for-us-8b0b4a40** (Code): WHEN PetShopWeb.ViewModels.EditRoleViewModel.Users is used, the EditRoleViewModel SHALL expose the users value as a List&lt;string>?.
+  - Acceptance criteria:
+    - AC1: The EditRoleViewModel SHALL expose Users as a List&lt;string>? property with public get and set accessors.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-handles-validation-for-n-2069cc55** (Code): WHEN a caller invokes nfirmDelete\(u, the confirmUserDeletion module SHALL perform the confirm-delete operation for the specified user.
+  - Acceptance criteria:
+    - AC1: WHEN confirmDelete completes normally, the confirmUserDeletion module SHALL return a value of type nction.
+    - AC2: WHEN confirmDelete is invoked, the confirmUserDeletion module SHALL accept uniqueId and isDeleteClicked as input.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-account-controll-038b8a66** (Code): WHEN a caller invokes an operation of AccountController, the AccountController SHALL provide the operations AccessDenied, Login, Logout, Register, IsEmailInUse, and nine additional account-management operations.
+  - Acceptance criteria:
+    - AC1: The AccountController SHALL expose the operations AccessDenied, Login, Logout, Register and IsEmailInUse \(+9 more\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code adds nullable reference annotations \(null-forgiving operators '\!'\) but all method signatures, routes, attributes, and control flow remain identical. All listed operations \(AccessDenied, Login, Logout, Register, IsEmailInUse, and the additional account-management operations\) are still present with the same behavior.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-provide-account-reposito-687cf432** (Code): WHEN a caller invokes an operation of AccountRepository, the AccountRepository SHALL provide the operations GetRoles and GetUsers.
+  - Acceptance criteria:
+    - AC1: The AccountRepository SHALL implement IAccountRepository.
+    - AC2: The AccountRepository SHALL expose the operations GetRoles and GetUsers.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-administrator-co-20415c8d** (Code): WHEN a caller invokes an operation of AdministratorController, the AdministratorController SHALL provide the operations ManageAnimals, AddNewAnimal, Edit and Delete.
+  - Acceptance criteria:
+    - AC1: The AdministratorController SHALL expose the operations ManageAnimals, AddNewAnimal, Edit and Delete.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-animal-capabilit-b6ad1807** (Code): WHEN a caller invokes an operation of Animal, the Animal SHALL hold the Id, Name, Age, ImagePath, Description, and three additional attribute values.
+  - Acceptance criteria:
+    - AC1: The Animal SHALL expose the properties Id, Name, Age, ImagePath and Description \(+3 more\).
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-animal-details-c-a118f737** (Code): WHEN a caller invokes an operation of AnimalDetailsController, the AnimalDetailsController SHALL provide the operations AnimalDetails and AddNewComment.
+  - Acceptance criteria:
+    - AC1: The AnimalDetailsController SHALL expose the operations AnimalDetails and AddNewComment.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-animal-repositor-3cd56f99** (Code): WHEN a caller invokes an operation of AnimalRepository, the AnimalRepository SHALL provide the operations GetAnimals, GetAnimalById, AddNewAnimal, UpdateAnimal, DeleteAnimal, and one additional operation.
+  - Acceptance criteria:
+    - AC1: The AnimalRepository SHALL implement IAnimalRepository.
+    - AC2: The AnimalRepository SHALL expose the operations GetAnimals, GetAnimalById, AddNewAnimal, UpdateAnimal and DeleteAnimal \(+1 more\).
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-catalog-controll-d4ff124a** (Code): WHEN a caller invokes an operation of CatalogController, the CatalogController SHALL provide the operation ShowCatalog.
+  - Acceptance criteria:
+    - AC1: The CatalogController SHALL expose the operation ShowCatalog.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-category-capabil-cd726358** (Code): WHEN a caller invokes an operation of Category, the Category SHALL hold the Id, Name and Animals values.
+  - Acceptance criteria:
+    - AC1: The Category SHALL expose the properties Id, Name and Animals.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-category-reposit-3f3c392c** (Code): WHEN a caller invokes an operation of CategoryRepository, the CategoryRepository SHALL provide the operations GetCategories and GetAnimalsByCategory.
+  - Acceptance criteria:
+    - AC1: The CategoryRepository SHALL implement ICategoryRepository.
+    - AC2: The CategoryRepository SHALL expose the operations GetCategories and GetAnimalsByCategory.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-comment-capabili-7daf62ad** (Code): WHEN a caller invokes an operation of Comment, the Comment SHALL hold the Id, CommentText, AnimalId and Animal values.
+  - Acceptance criteria:
+    - AC1: The Comment SHALL expose the properties Id, CommentText, AnimalId and Animal.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-comment-reposito-48c5e541** (Code): WHEN a caller invokes an operation of CommentRepository, the CommentRepository SHALL provide the operations AddComment and IsCommentExist.
+  - Acceptance criteria:
+    - AC1: The CommentRepository SHALL implement ICommentRepository.
+    - AC2: The CommentRepository SHALL expose the operations AddComment and IsCommentExist.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-create-role-view-dbd6fabd** (Code): WHEN a caller invokes an operation of CreateRoleViewModel, the CreateRoleViewModel SHALL hold the RoleName value.
+  - Acceptance criteria:
+    - AC1: The CreateRoleViewModel SHALL expose the property RoleName.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-edit-role-view-m-2e7c32a2** (Code): WHEN a caller invokes an operation of EditRoleViewModel, the EditRoleViewModel SHALL hold the Id, RoleName and Users values.
+  - Acceptance criteria:
+    - AC1: The EditRoleViewModel SHALL expose the properties Id, RoleName and Users.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-edit-user-view-m-3151b7f3** (Code): WHEN a caller invokes an operation of EditUserViewModel, the EditUserViewModel SHALL hold the Id, UserName, Email, Claims and Roles values.
+  - Acceptance criteria:
+    - AC1: The EditUserViewModel SHALL expose the properties Id, UserName, Email, Claims and Roles.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-error-controller-9a980c2e** (Code): WHEN a caller invokes an operation of ErrorController, the ErrorController SHALL provide the operation ErrorPage.
+  - Acceptance criteria:
+    - AC1: The ErrorController SHALL expose the operation ErrorPage.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-home-controller-b2ffcd8e** (Code): WHEN a caller invokes an operation of HomeController, the HomeController SHALL provide the operation HomePage.
+  - Acceptance criteria:
+    - AC1: The HomeController SHALL expose the operation HomePage.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-image-extension-829d238e** (Code): WHEN a caller invokes an operation of ImageExtensionAttribute, the ImageExtensionAttribute SHALL provide the operation IsValid.
+  - Acceptance criteria:
+    - AC1: The ImageExtensionAttribute SHALL expose the operation IsValid.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is the type annotation of 'path' from 'string' to 'string?' to support nullable reference types. The logic of IsValid is unchanged: it still checks extensions and returns true/false the same way.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **FR-provide-login-view-model-ec85af4c** (Code): WHEN a caller invokes an operation of LoginViewModel, the LoginViewModel SHALL hold the Email, Password and RememberMe values.
+  - Acceptance criteria:
+    - AC1: The LoginViewModel SHALL expose the properties Email, Password and RememberMe.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-pet-shop-context-753a6876** (Code): WHEN a caller invokes an operation of PetShopContext, the PetShopContext SHALL provide the operation OnModelCreating.
+  - Acceptance criteria:
+    - AC1: The PetShopContext SHALL expose the operation OnModelCreating.
+    - AC2: The PetShopContext SHALL expose the properties Categories, Animals and Comments.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-register-view-mo-6b971572** (Code): WHEN a caller invokes an operation of RegisterViewModel, the RegisterViewModel SHALL hold the Email, Password and ConfirmPassword values.
+  - Acceptance criteria:
+    - AC1: The RegisterViewModel SHALL expose the properties Email, Password and ConfirmPassword.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-user-role-view-m-0c328a7d** (Code): WHEN a caller invokes an operation of UserRoleViewModel, the UserRoleViewModel SHALL hold the UserId, UserName and IsSelected values.
+  - Acceptance criteria:
+    - AC1: The UserRoleViewModel SHALL expose the properties UserId, UserName and IsSelected.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-provide-user-roles-view-c89f8557** (Code): WHEN a caller invokes an operation of UserRolesViewModel, the UserRolesViewModel SHALL hold the RoleId, RoleName and IsSelected values.
+  - Acceptance criteria:
+    - AC1: The UserRolesViewModel SHALL expose the properties RoleId, RoleName and IsSelected.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **FR-register-as-part-workflo-04311093** (Code): WHEN a caller invokes Register, the AccountController SHALL render the Register view populated with the given registration model.
+  - Acceptance criteria:
+    - AC1: IF result.Succeeded, THEN the AccountController SHALL return RedirectToAction\("HomePage", "Home"\) \(a redirect to the HomePage action of the Home controller\).
+    - AC2: IF \_signInManager.IsSignedIn\(User\) && User.IsInRole\("admin"\), THEN the AccountController SHALL return RedirectToAction\("UsersManager"\) \(a redirect to the UsersManager action\).
+    - AC3: WHEN Register runs, the AccountController SHALL call \_userManager.CreateAsync\(user, registermodel.Password\).
+    - AC4: WHEN Register completes normally, the AccountController SHALL return View\(registermodel\) \(a view result\).
+    - AC5: The AccountController SHALL serve Register only for HTTP POST requests \(\[HttpPost\]\).
+    - AC6: WHEN Register is invoked, the AccountController SHALL accept registermodel of type RegisterViewModel.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The Register POST method is unchanged except for a null-forgiving operator added to registermodel.Password. The view rendering behavior \(returning View\(registermodel\) on failure, redirecting on success\) is identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **NFR-SECURITY-4d0f2503** (Non-functional): WHEN a caller invokes Login, RolesManager, an operation of AccountController or another supporting component, the system SHALL authenticate and authorize access to protected operations.
+  - Acceptance criteria:
+    - AC1: WHEN a caller that is not in the admin role sends a request to an action of PetShopWeb.Controllers.AccountController that is not marked \[AllowAnonymous\], the system SHALL refuse the request before the action runs \(evidence: \[Authorize\(Roles = "admin"\)\] on PetShopWeb.Controllers.AccountController, AccountController.cs:10\).
+    - AC2: WHEN a caller invokes PetShopWeb.Controllers.AccountController.Login, the system SHALL enforce authentication and authorization \(evidence: Login in PetShopWeb.Controllers.AccountController.Login, AccountController.cs:43\).
+    - AC3: WHEN a caller that is not authenticated sends a request to PetShopWeb.Controllers.AccountController.RolesManager, the system SHALL refuse the request before RolesManager runs \(evidence: \[Authorize\] on PetShopWeb.Controllers.AccountController.RolesManager, AccountController.cs:208\).
+    - AC4: WHEN a caller that is not authenticated sends a request to an action of PetShopWeb.Controllers.AdministratorController, the system SHALL refuse the request before the action runs \(evidence: \[Authorize\] on PetShopWeb.Controllers.AdministratorController, AdministratorController.cs:9\).
+    - AC5: WHEN a caller invokes an operation of PetShopWeb.ViewModels.LoginViewModel, the system SHALL enforce authentication and authorization \(evidence: LoginViewModel in PetShopWeb.ViewModels.LoginViewModel, LoginViewModel.cs:5\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AccountController retains the \[Authorize\(Roles = "admin"\)\] class-level attribute, RolesManager and AdministratorController retain \[Authorize\], and the Login flow via SignInManager is unchanged. The only differences in the AFTER code are nullable reference annotations \(e.g., loginmodel.Email\!, model.Id\!\) which are cosmetic changes required for nullable reference type compliance and do not alter authentication/authorization behavior.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **NFR-SECURITY-742b03ce** (Non-functional): WHEN sensitive data is handled by AccountController or an operation configured by \_signInManager, the system SHALL protect data in transit and at rest using cryptographic controls.
+  - Acceptance criteria:
+    - AC1: WHEN sensitive data is handled by an operation configured by PetShopWeb.Controllers.AccountController.\_signInManager, the system SHALL apply cryptographic protection \(evidence: \_signInManager in PetShopWeb.Controllers.AccountController.\_signInManager, AccountController.cs:14\).
+    - AC2: WHEN sensitive data is handled by PetShopWeb.Controllers.AccountController.AccountController, the system SHALL apply cryptographic protection \(evidence: SignInManager in PetShopWeb.Controllers.AccountController.AccountController, AccountController.cs:19\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The SignInManager field, its injection via constructor, and assignment remain identical between BEFORE and AFTER. No changes to cryptographic controls, transport security, or data-at-rest handling are evident; the underlying ASP.NET Core Identity SignInManager still governs these concerns identically.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-accessdenied-c1fac216** (Functional): WHEN an HTTP GET request is received for Account.AccessDenied, the PetshopWeb SHALL handle it as AccountController.AccessDenied does.
+  - Acceptance criteria:
+    - AC1: WHEN AccessDenied completes normally, the AccountController SHALL return View\(\) \(a view result\).
+    - AC2: The AccountController SHALL serve AccessDenied only for HTTP GET requests \(\[HttpGet\]\).
+    - AC3: The AccountController SHALL let unauthenticated callers invoke AccessDenied \(\[AllowAnonymous\]\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code for AccountController.AccessDenied are identical: same \[HttpGet\] and \[AllowAnonymous\] attributes, and the method still returns View\(\). No observable behaviour change.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-accessdenied-r-0073d199** (Functional): WHILE the caller is not authenticated, WHEN the access denied page is requested, the PetshopWeb SHALL still let the caller view it.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL allow unauthenticated users to view the access denied page.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AccessDenied action remains decorated with \[HttpGet\] and \[AllowAnonymous\] and still simply returns View\(\). The only changes in the broader file are nullable annotation adjustments \(e.g., null-forgiving operators\) that do not affect runtime behaviour. Unauthenticated users can still access the AccessDenied page.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-isemailinuse-b9aef5d7** (Functional): WHEN a user checks whether an email address is already registered, the PetshopWeb SHALL report whether that email is already in use.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL report whether the given email address is already registered to an existing user.
+    - AC2: The PetshopWeb SHALL let unauthenticated users check email availability.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER implementations of IsEmailInUse are identical in logic: both query the user manager by email, return true if no user is found, or a message string if the email is already in use. The endpoint remains anonymous-accessible via AllowAnonymous and supports GET/POST. No behavioural change is observed.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-isemailinuse-r-753f3d27** (Functional): WHILE the caller is not authenticated, WHEN the email availability check is requested, the PetshopWeb SHALL still let the caller use it.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL allow unauthenticated users to check email availability.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The IsEmailInUse action retains the \[AllowAnonymous\] and \[AcceptVerbs\] attributes unchanged, and its logic is identical between BEFORE and AFTER. Other changes in the file are nullable annotations \(\!\) added for compiler null-checking, which are cosmetic/compile-time only and do not affect runtime behaviour. Unauthenticated access to the email check endpoint remains allowed.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-isemailinuse-r-4b29c0c7** (Functional): IF no existing user has the given email, THEN the PetshopWeb SHALL report that the email is available.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL return true when the email is not already registered.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER implementations are identical in logic: if no user is found by email, it returns Json\(true\) indicating availability. No change in behavior.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-rolesmanager-1fb2a7a6** (Functional): WHEN an HTTP GET request is received for Account.RolesManager, the PetshopWeb SHALL handle it as AccountController.RolesManager does.
+  - Acceptance criteria:
+    - AC1: WHEN RolesManager runs, the AccountController SHALL call GetRoles.
+    - AC2: WHEN RolesManager completes normally, the AccountController SHALL return View\(\_accountRepository.GetRoles\(\)\) \(a view result\).
+    - AC3: IF the caller does not satisfy \[Authorize\], THEN the AccountController SHALL refuse the request before RolesManager runs.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER implementation is identical to BEFORE in logic: the \[Authorize\] attribute is retained, GetRoles is called, and the result is passed to View\(\). Only a cosmetic line-number/formatting difference exists.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-rolesmanager-r-67d4f14b** (Functional): IF the caller is not an authorized admin, THEN the PetshopWeb SHALL refuse to show the roles manager.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the request when the caller does not satisfy admin authorization.
+    - AC2: The PetshopWeb SHALL refuse the request when the caller is not authorized at all.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The RolesManager action retains the \[Authorize\] attribute on the method and the class-level \[Authorize\(Roles = "admin"\)\] attribute remains unchanged on AccountController. The only differences in the AFTER code are nullable reference type annotations \(e.g., null-forgiving operators '\!'\) and minor null-handling adjustments elsewhere in the controller, which are cosmetic/compile-time changes due to nullable reference types being enabled, not behavioural changes to authorization logic. The admin-only authorization enforcement for RolesManager is preserved.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-usersmanager-8e650885** (Functional): WHEN an administrator opens the users manager, the PetshopWeb SHALL show the list of users.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL return the users to show in the users manager view.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER implementations are identical: GetUsers\(\) returns userManager.Users unchanged, and the interface signature is unchanged. No behavioural difference is observable.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-account-usersmanager-r-25c9c746** (Functional): IF the caller is not an authorized admin, THEN the PetshopWeb SHALL refuse to show the users manager.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the request when the caller does not satisfy admin authorization.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AuthorizeAttribute with Roles = "admin" remains on the AccountController class in both versions, which governs access to UsersManager. The AFTER code only adds nullable reference type annotations \(\!\) and null-forgiving operators, with no change to authorization logic or attributes.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-get-administrator-delete-b2b9a4ba** (Functional): WHEN an administrator deletes an animal, the PetshopWeb SHALL delete that animal and show the manage animals page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL delete the animal with the given id.
+    - AC2: The PetshopWeb SHALL show the manage animals page after deleting the animal.
+    - AC3: The PetshopWeb SHALL save the changes after deleting the animal.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-administrator-delete-r-c2154333** (Functional): IF the caller is not authorized, THEN the PetshopWeb SHALL refuse to delete the animal.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the request when the caller does not satisfy authorization.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-administrator-manage-5baa67b8** (Functional): WHEN an HTTP GET request is received for Administrator.ManageAnimals, the PetshopWeb SHALL handle it as AdministratorController.ManageAnimals does.
+  - Acceptance criteria:
+    - AC1: WHEN GetCategories completes normally, the CategoryRepository SHALL return context.Categories\!.
+    - AC2: WHEN GetAnimals completes normally, the AnimalRepository SHALL return context.Animals\!.
+    - AC3: IF category is not null, THEN the CategoryRepository SHALL return category.Animals\!.
+    - AC4: WHEN GetAnimalsByCategory completes normally, the CategoryRepository SHALL return context.Animals\!.
+    - AC5: WHEN GetAnimalsByCategory is invoked, the CategoryRepository SHALL accept categoryId of type int.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-administrator-manage-r-d6d692ac** (Functional): WHILE the caller is not authorized, WHEN the manage animals page is requested, the PetshopWeb SHALL refuse the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the request before showing the manage animals page if the caller is not authorized.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-administrator-manage-r-8ff2ec71** (Functional): IF no specific category is selected, THEN the PetshopWeb SHALL show all animals.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show all animals when no category is selected.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-administrator-manage-r-39188f64** (Functional): IF a category is selected, THEN the PetshopWeb SHALL show the animals belonging to that category.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the animals of the selected category.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-animaldetails-animal-7b8ddf6d** (Functional): WHEN a user requests the details of an animal, the PetshopWeb SHALL show the animal's details page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the details for the animal matching the given identifier.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-catalog-showcatalog-8ba11934** (Functional): WHEN a user requests to show the catalog, the PetshopWeb SHALL display the catalog of animals, optionally filtered by category, together with the list of categories.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the catalog page.
+    - AC2: The PetshopWeb SHALL show the list of categories on the catalog page.
+    - AC3: The PetshopWeb SHALL show the animals belonging to the selected category when one is selected.
+    - AC4: The PetshopWeb SHALL show all animals when no category is selected.
+    - AC5: The PetshopWeb SHALL show the categories available.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-catalog-showcatalog-r-1d951726** (Functional): IF no specific category is selected, THEN the PetshopWeb SHALL show all animals in the catalog.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show all animals when no category is selected.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-catalog-showcatalog-r-da610d16** (Functional): IF a category is selected, THEN the PetshopWeb SHALL show the animals belonging to that category in the catalog.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the animals of the selected category.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-get-home-homepage-033a8edb** (Functional): WHEN a user visits the home page, the PetshopWeb SHALL show the most reviewed animals.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the most reviewed animals up to the requested count.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-account-createrole-8642d6e8** (Functional): WHEN an administrator submits a new role, the PetshopWeb SHALL create the role and show the roles manager page, or show the create role page again if creation fails.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the roles manager page when the role is created successfully.
+    - AC2: The PetshopWeb SHALL show the create role page with the submitted role information when creation does not succeed.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER implementations of CreateRole are identical in logic: both validate model state, attempt to create the role, redirect to RolesManager on success, add errors and return the view with the submitted model on failure. No behavioural change is present.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-createrole-r-e8160f1b** (Functional): IF the role name is null, empty or white space, THEN the PetshopWeb SHALL reject the role as invalid.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL reject the role creation when the role name is null, empty or white space.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code for the CreateRole action are identical in logic, relying on ModelState.IsValid to reject invalid role names \(null/empty/whitespace\) via model validation attributes not shown but unchanged. No behavioral difference is introduced.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-createrole-r-c4eee154** (Functional): WHILE the caller is not an administrator, WHEN a role creation is requested, the PetshopWeb SHALL refuse the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the request before creating the role if the caller is not an administrator.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The class-level \[Authorize\(Roles = "admin"\)\] attribute on AccountController remains unchanged in AFTER, and the CreateRole POST action retains the same logic. The only differences are nullable reference type annotations \(e.g., '\!' operators\) added due to C#/.NET upgrade, which are cosmetic and do not affect runtime authorization behavior. Non-admin callers are still blocked by the class-level Authorize attribute before reaching CreateRole.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-createrole-r-c00fe414** (Functional): IF the role is created successfully, THEN the PetshopWeb SHALL show the roles manager page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the roles manager page when the role is created successfully.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code for CreateRole are identical in logic: on success it redirects to RolesManager, otherwise it returns the view with model errors. No change in behavior.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleterole-5d4014b7** (Functional): WHILE the caller is an admin, WHEN the admin deletes a role, the PetshopWeb SHALL delete the role and show the roles manager page, or show an error if the role was not found.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL accept the role's id as a string to delete the role.
+    - AC2: The PetshopWeb SHALL set the error message 'Role with Id - {id} hasn't been found' when deleting the role.
+    - AC3: The PetshopWeb SHALL show the roles manager page after deleting the role.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code are functionally identical; only a line-number comment changed. All behaviours \(role lookup, error message, delete, redirect, error handling\) are preserved exactly.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleterole-r-99bb3e6b** (Functional): IF role is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Acceptance criteria:
+    - AC1: IF role is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code for DeleteRole are identical in logic: when role is null, it sets ViewBag.ErrorMessage and returns NotFound\(\). No change in behaviour was introduced by the upgrade.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleterole-r-3bee1cc8** (Functional): WHILE the caller is not an admin, WHEN the caller tries to delete a role, the PetshopWeb SHALL refuse the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the delete role request for callers who are not admins.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The controller-level \[Authorize\(Roles = "admin"\)\] attribute, which enforces that only admins can access DeleteRole, is unchanged between BEFORE and AFTER. The DeleteRole action logic itself is identical aside from nullable-reference annotations and minor formatting. No change to authorization behavior was made.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleterole-r-b382aabb** (Functional): IF the role deletion succeeds, THEN the PetshopWeb SHALL show the roles manager page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the roles manager page when the role deletion succeeds.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code are functionally identical; the same RedirectToAction\("RolesManager"\) call is made upon successful role deletion, with no changes to logic or control flow.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleteuser-db7f3413** (Functional): WHILE the caller is an admin, WHEN the admin deletes a user, the PetshopWeb SHALL delete the user and show the users manager page, or show an error if the user was not found.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL accept the user's id as a string to delete the user.
+    - AC2: The PetshopWeb SHALL set the error message 'User with Id - {id} hasn't been found' when deleting the user.
+    - AC3: The PetshopWeb SHALL show the users manager page after deleting the user.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code are identical, with no changes to logic, error handling, or redirect behaviour. The user deletion flow and error messaging remain the same.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleteuser-r-5c135555** (Functional): IF user is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Acceptance criteria:
+    - AC1: IF user is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code are identical; the null check on user still returns NotFound\(\) as required.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleteuser-r-a7b069f0** (Functional): WHILE the caller is not an admin, WHEN the caller tries to delete a user, the PetshopWeb SHALL refuse the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the delete user request for callers who are not admins.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The class-level \[Authorize\(Roles = "admin"\)\] attribute remains unchanged in AFTER, still protecting DeleteUser from non-admin callers. The only changes are nullable reference type annotations \(\!\) and null-forgiving operators, which are cosmetic adjustments for stricter nullable checking and do not alter authorization behavior.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-deleteuser-r-baae1699** (Functional): IF the user deletion succeeds, THEN the PetshopWeb SHALL show the users manager page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the users manager page when the user deletion succeeds.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER code for the DeleteUser action are identical. On successful deletion, the controller still redirects to UsersManager, preserving the described behaviour.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editrole-298d4221** (Functional): WHILE the caller is an admin, WHEN the admin submits edits for a role, the PetshopWeb SHALL update the role and show the roles manager page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL update the specified role based on the submitted data.
+    - AC2: The PetshopWeb SHALL show the roles manager page when the role is not found.
+    - AC3: The PetshopWeb SHALL show the edit role page again when the role is found.
+    - AC4: The PetshopWeb SHALL show the roles manager page when the update succeeds.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code is identical in logic to BEFORE; the only change is a null-forgiving operator \(editModel.Id\!\) added to satisfy nullable reference type checks, which is a compile-time annotation with no runtime behavior change. All control flow for role update, not-found, success, and failure cases remains the same.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editrole-r-d98b8e9e** (Functional): IF the role name is null, empty or white space, THEN the PetshopWeb SHALL reject it as invalid with the message "Role Name is required".
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL reject a missing role name with the message 'Role Name is required'.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The requirement concerns validation rejecting null/empty/whitespace role names with a specific message. Neither BEFORE nor AFTER code shown contains explicit validation logic or the message 'Role Name is required' - this validation likely resides elsewhere \(e.g., model annotations\). The only change between BEFORE and AFTER is the addition of a null-forgiving operator \(\!\) on editModel.Id, which is a cosmetic/compile-time change with no effect on runtime behavior. No functional logic related to role name validation was altered.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editrole-r-3a505370** (Functional): WHILE the caller is not an admin, WHEN the caller tries to edit a role, the PetshopWeb SHALL refuse the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the edit role request for callers who are not admins.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The class-level \[Authorize\(Roles = "admin"\)\] attribute remains unchanged in AFTER, continuing to restrict access to the EditRole action \(and all controller actions\) to admins only. The only differences are nullable annotations \(null-forgiving operators\) added for nullable reference types, which do not change runtime authorization behavior.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editrole-r-ba2e0556** (Functional): IF the role is not found, THEN the PetshopWeb SHALL show the roles manager page instead of updating it.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the roles manager page when the role is not found.
+    - AC2: The PetshopWeb SHALL show the edit role page again when the role is found.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code is identical in logic to BEFORE; the only change is adding a null-forgiving operator \(\!\) to editModel.Id, a cosmetic nullable-reference-type annotation with no effect on runtime behaviour. The role-not-found and role-found branches behave exactly the same.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editusersin-35c3ca87** (Functional): WHEN an HTTP POST request is received for Account.EditUsersInRole, the PetshopWeb SHALL handle it as AccountController.EditUsersInRole does.
+  - Acceptance criteria:
+    - AC1: IF role is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+    - AC2: IF \!\(i < \(model.Count - 1\)\), THEN the AccountController SHALL return RedirectToAction\("EditRole", new { Id = roleId }\) \(a redirect to the EditRole action\).
+    - AC3: WHEN EditUsersInRole runs, the AccountController SHALL call \_userManager.AddToRoleAsync\(user, role.Name\) and call \_userManager.RemoveFromRoleAsync\(user, role.Name\).
+    - AC4: WHEN EditUsersInRole runs, the AccountController SHALL set ViewBag.ErrorMessage to $"Role with id - {roleId} hasn't been found".
+    - AC5: WHEN EditUsersInRole completes normally, the AccountController SHALL return RedirectToAction\("EditRole", new { Id = roleId }\) \(a redirect to the EditRole action\).
+    - AC6: WHEN EditUsersInRole is invoked, the AccountController SHALL accept model of type List&lt;UserRoleViewModel> and roleId of type string.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code only adds null-forgiving operators \(\!\) to suppress nullable warnings; the control flow, method signature, and behavior \(NotFound on null role, AddToRoleAsync/RemoveFromRoleAsync calls, ViewBag.ErrorMessage, and redirect logic\) remain identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editusersin-r-eeecb0d0** (Functional): IF role is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Acceptance criteria:
+    - AC1: IF role is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code retains the identical null check \(if \(role is null\) { ...; return NotFound\(\); }\) before any other logic. The only changes are addition of null-forgiving operators \(\!\) on nullable reference types, which is a cosmetic/compile-time annotation change with no effect on runtime behaviour. The NotFound\(\) return for null role is preserved.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editusersin-r-83001274** (Functional): WHILE the caller is not an admin, WHEN the caller tries to edit the users in a role, the PetshopWeb SHALL refuse the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the request for callers who are not admins.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The class-level \[Authorize\(Roles = "admin"\)\] attribute remains unchanged on AccountController in the AFTER code, so the EditUsersInRole POST action still requires the caller to be in the admin role. The only changes are nullable reference annotations \(null-forgiving operators\) and null-coalescing adjustments, which are cosmetic for nullability warnings and do not affect the authorization behavior at runtime.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-editusersin-r-475503bd** (Functional): IF all users in the submitted list have been processed, THEN the PetshopWeb SHALL show the edit role page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the edit role page once all users in the list have been processed.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code only adds null-forgiving operators \(\!\) to suppress nullable warnings; the control flow, loop logic, and RedirectToAction\('EditRole'\) behavior remain identical to BEFORE.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-login-acb11a99** (Functional): WHEN an unauthenticated user submits their email and password to log in, the PetshopWeb SHALL redirect them to the requested page or, if none was requested, to the home page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL accept the login details and a return address to log the user in.
+    - AC2: The PetshopWeb SHALL let unauthenticated callers log in.
+    - AC3: The PetshopWeb SHALL show the login page again if login does not redirect.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code only adds null-forgiving operators \(\!\) to loginmodel.Email and loginmodel.Password, a cosmetic change for nullable reference type annotations introduced in newer C#/.NET. The logic for validating ModelState, signing in, redirecting to returnUrl or HomePage, and showing errors remains identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-login-r-96e753ad** (Functional): IF the email is missing or is not a valid e-mail address, THEN the PetshopWeb SHALL reject the login as invalid.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL reject a missing email as invalid.
+    - AC2: The PetshopWeb SHALL reject an email that is not a valid e-mail address as invalid.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The change only adds null-forgiving operators \(\!\) to loginmodel.Email and loginmodel.Password when calling PasswordSignInAsync. The ModelState.IsValid check, which enforces required/valid-email validation via data annotations on the LoginViewModel, remains unchanged. The logic path for rejecting invalid/missing email is unaffected by this syntactic change targeting nullable reference type warnings.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-login-r-3cdc73da** (Functional): IF the password is missing, THEN the PetshopWeb SHALL reject the login as invalid.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL reject a missing password as invalid.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is the addition of null-forgiving operators \(\!\) on loginmodel.Email and loginmodel.Password, which is a compile-time annotation with no runtime effect. The validation logic \(ModelState.IsValid, which relies on model annotations like \[Required\] for Password\) remains unchanged, so missing password is still rejected the same way.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-login-r-3e21bbc4** (Functional): WHILE the caller is unauthenticated, WHEN the caller attempts to log in, the PetshopWeb SHALL allow the attempt.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL let unauthenticated callers attempt to log in.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The Login action retains \[AllowAnonymous\] and \[HttpPost\] attributes, and the logic for PasswordSignInAsync, redirect on success, and error on failure is unchanged. The only differences are null-forgiving operators \(\!\) added for nullable reference type annotations, which is a cosmetic/compile-time change with no effect on runtime behavior. Unauthenticated callers can still attempt to log in.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-logout-b650296f** (Functional): WHEN a user logs out, the PetshopWeb SHALL show the home page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the home page after logout completes.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The BEFORE and AFTER implementations are functionally identical: both sign out the user and redirect to the HomePage action on the Home controller. No change in observable behaviour.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-logout-r-a21aaf3f** (Functional): WHILE the caller is an unauthenticated user, WHEN they request to log out, the PetshopWeb SHALL allow the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL let unauthenticated users log out.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The Logout action remains decorated with \[HttpPost\] and \[AllowAnonymous\], and the method body is unchanged \(SignOutAsync then redirect\). The broader controller changes \(nullable annotations, null-forgiving operators\) are cosmetic/type-safety adjustments and do not alter the Logout behavior or its accessibility to unauthenticated users.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-manageuserr-db5d7c9f** (Functional): WHEN an admin submits updated roles for a user, the PetshopWeb SHALL update that user's roles and show the user's edit page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL remove the user from roles no longer selected and add the user to newly selected roles.
+    - AC2: The PetshopWeb SHALL show the user's edit page when the role update succeeds.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is adding a null-forgiving operator \(\!\) to RoleName, a C# nullable reference type annotation that affects compile-time null checking, not runtime behavior. The logic for removing old roles, adding new roles, error handling, and redirecting to EditUser remains identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-manageuserr-r-96c800ad** (Functional): IF user is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Acceptance criteria:
+    - AC1: IF user is null, THEN the AccountController SHALL return NotFound\(\) \(an HTTP 404 Not Found result\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is adding a null-forgiving operator \(\!\) to RoleName in the LINQ projection, a compile-time nullability annotation with no effect on runtime behavior. The null-check logic for 'user' and the NotFound\(\) return remain identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-manageuserr-r-4895b3ce** (Functional): WHILE the caller is not an admin, WHEN they request to manage user roles, the PetshopWeb SHALL refuse the request.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL refuse the request before updating roles when the caller is not an admin.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The \[Authorize\(Roles = "admin"\)\] attribute on AccountController, which enforces that only admins can access ManageUserRoles, is unchanged between BEFORE and AFTER. The only differences in the code are nullable reference type annotations \(e.g., u.RoleName\!, user.Id\!\) which are purely cosmetic/compile-time null-safety hints and do not affect runtime authorization behavior.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-manageuserr-r-5b58e1ab** (Functional): IF \!result.Succeeded, THEN the AccountController SHALL return View\(model\) \(a view result\).
+  - Acceptance criteria:
+    - AC1: IF \!result.Succeeded, THEN the AccountController SHALL return View\(model\) \(a view result\).
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is adding the null-forgiving operator \(\!\) to u.RoleName, which is a compile-time nullability annotation with no runtime behavior change. The control flow, including returning View\(model\) when \!result.Succeeded, remains identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-register-289ca216** (Functional): WHEN a user submits registration details, the PetshopWeb SHALL create the user account and show the appropriate page based on the outcome.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL create the account using the submitted email and password.
+    - AC2: The PetshopWeb SHALL show the registration page again when registration does not complete normally.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is the addition of a null-forgiving operator \(\!\) on registermodel.Password, a C# nullable reference types annotation with no runtime behavior change. The logic for creating the account, checking result.Succeeded, redirecting, and returning the view with errors is identical.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-register-r-665f97e0** (Functional): IF the email is missing or not a valid e-mail address, THEN the PetshopWeb SHALL reject the registration as invalid.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL reject the registration when the email is null, empty or white space.
+    - AC2: The PetshopWeb SHALL reject the registration when the email is not a valid e-mail address.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The AFTER code is identical to BEFORE except for a null-forgiving operator \(\!\) added to registermodel.Password, which is a compile-time annotation for nullable reference types and has no effect on runtime behavior. The email validation logic still relies on ModelState.IsValid, which is unchanged, so the rejection of missing/invalid emails behaves the same.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-register-r-6ab3a3b1** (Functional): IF the password is missing, THEN the PetshopWeb SHALL reject the registration as invalid.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL reject the registration when the password is null, empty or white space.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The only change is adding the null-forgiving operator \(\!\) to registermodel.Password, a compile-time annotation with no runtime effect. The ModelState.IsValid check still relies on RegisterViewModel's validation attributes \(not shown, but unchanged\) to reject missing/empty/whitespace passwords before reaching this code. Behaviour is unchanged.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-account-register-r-34f3d690** (Functional): IF the confirmation password differs from the password, THEN the PetshopWeb SHALL reject the registration as invalid with the message "Password and its confirmation do not match".
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the message "Password and its confirmation do not match" when the passwords differ.
+  - Verdict: satisfied (evidence: judge-preserved)
+  - Reasoning: Behaviour judge \(confidence: high\) ruled the change behaviour-preserving: The validation logic for password confirmation mismatch is driven by ModelState validation \(likely via a \[Compare\] attribute on the view model\), not by this controller action code. The only change between BEFORE and AFTER is the addition of a null-forgiving operator \(\!\) on registermodel.Password, which is a cosmetic/nullability annotation change with no effect on runtime behavior or the error message shown when passwords differ.
+  - Judge confidence: high
+  - Caveat: Static behavioural judgement of the before/after implementation, not an executed test.
+- **BR-post-administrator-addne-e1cc218c** (Functional): WHEN an admin submits a new animal, the PetshopWeb SHALL add the animal to the catalog and show the catalog page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL add the new animal to the catalog.
+    - AC2: The PetshopWeb SHALL show the catalog page when the new animal is valid.
+    - AC3: The PetshopWeb SHALL save the new animal.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-administrator-addne-r-fac7d3bc** (Functional): IF the animal's name is missing, too long, or contains characters other than letters, THEN the PetshopWeb SHALL reject the animal as invalid with the corresponding message.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the message "Please specify a name" when the name is null, empty or white space.
+    - AC2: The PetshopWeb SHALL reject the animal when the name is longer than 20 characters.
+    - AC3: The PetshopWeb SHALL show the message "Only letters allowed" when the name contains non-letter characters.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-administrator-addne-r-82f0e0e2** (Functional): IF the animal's age is missing or outside 1 to 200, THEN the PetshopWeb SHALL reject the animal as invalid with the corresponding message.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the message "Please specify an age" when the age is missing.
+    - AC2: The PetshopWeb SHALL show the message "The age must be between 1-200" when the age is outside 1 to 200.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-administrator-addne-r-dfd01dd1** (Functional): IF the animal's photo is missing, THEN the PetshopWeb SHALL reject the animal as invalid with the message "Please specify a photo".
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the message "Please specify a photo" when the photo is null, empty or white space.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-administrator-edit-0cdc6e9f** (Functional): WHEN an admin submits edited details for an animal, the PetshopWeb SHALL update the animal's details and show the appropriate page based on the outcome.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL update the animal's details.
+    - AC2: The PetshopWeb SHALL save the updated animal.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-administrator-edit-r-1e7186b7** (Functional): IF the animal's name is missing, too long, or contains characters other than letters, THEN the PetshopWeb SHALL reject the animal as invalid with the corresponding message.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the message "Please specify a name" when the name is null, empty or white space.
+    - AC2: The PetshopWeb SHALL reject the animal when the name is longer than 20 characters.
+    - AC3: The PetshopWeb SHALL show the message "Only letters allowed" when the name contains non-letter characters.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-administrator-edit-r-3e8eb1a0** (Functional): IF the animal's age is missing or outside 1 to 200, THEN the PetshopWeb SHALL reject the animal as invalid with the corresponding message.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the message "Please specify an age" when the age is missing.
+    - AC2: The PetshopWeb SHALL show the message "The age must be between 1-200" when the age is outside 1 to 200.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-administrator-edit-r-514fd7c2** (Functional): IF the animal's photo is missing, THEN the PetshopWeb SHALL reject the animal as invalid with the message "Please specify a photo".
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the message "Please specify a photo" when the photo is null, empty or white space.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-animaldetails-addne-050c7dc2** (Functional): WHEN a user submits a new comment for an animal, the PetshopWeb SHALL add the comment to the animal and show the animal's details page.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL accept an animal id and a comment text when a comment is submitted.
+    - AC2: The PetshopWeb SHALL save the new comment for the animal.
+    - AC3: The PetshopWeb SHALL show the animal's details page after the comment is added.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-animaldetails-addne-r-d5b8022c** (Functional): IF the comment already exists for the animal, THEN the PetshopWeb SHALL show the animal's details page without adding the comment again.
+  - Acceptance criteria:
+    - AC1: The PetshopWeb SHALL show the animal's details page when the submitted comment already exists for that animal.
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
+- **BR-post-animaldetails-addne-r-7ab20932** (Functional): IF animal is not null, THEN the CommentRepository SHALL return animal.Comments\!.Any\(c => c.CommentText == commentText\).
+  - Acceptance criteria:
+    - AC1: IF animal is not null, THEN the CommentRepository SHALL return animal.Comments\!.Any\(c => c.CommentText == commentText\).
+  - Verdict: satisfied (evidence: unchanged)
+  - Reasoning: The implementing code did not change between the pre- and post-upgrade codebase, so the behaviour is preserved by construction.
+  - Caveat: Not executed at runtime; rests on the implementing location being unchanged, not on a passing test.
