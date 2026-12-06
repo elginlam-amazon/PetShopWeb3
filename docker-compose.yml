@@ -8,7 +8,10 @@ services:
     depends_on:
       - db
     image: yarins2000/petshopapp:1.0
+    environment:
+      # Provide these from the shell or an .env file next to this compose file; do not commit the values.
+      - ConnectionStrings__DefaultConnection=${PETSHOP_DB_CONNECTION}
+      - AdminUser__Password=${PETSHOP_ADMIN_PASSWORD}
     ports: 
-        - "3000:80" 
-        - "3001:433"
+        - "3000:8080" 
     restart: always
